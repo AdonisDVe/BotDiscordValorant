@@ -1,0 +1,121 @@
+import os
+import discord
+import aiohttp
+from discord.ext import commands
+from discord import app_commands
+from dotenv import load_dotenv
+from pathlib import Path
+
+# ==========================================
+# 1. CONFIGURACIÓN Y VARIABLES DE ENTORNO
+# ==========================================
+load_dotenv(dotenv_path=Path(__file__).parent / ".env")
+TOKEN = os.getenv('DISCORD_TOKEN')
+API_KEY = os.getenv('VALORANT_API_KEY')
+
+# Configuración de Intents (Permisos requeridos por Discord)
+intents = discord.Intents.default()
+intents.message_content = True
+intents.members = True
+intents.presences = True
+
+# ==========================================
+# 2. CLASE PRINCIPAL DEL BOT (PROGRAMACIÓN ASÍNCRONA)
+# ==========================================
+class DiscordBotMentor(commands.Bot):
+    def __init__(self):
+        super().__init__(command_prefix="!", intents=intents)
+
+    async def setup_hook(self):
+        print("⏳ Sincronizando comandos de barra (Slash Commands)...")
+        await self.tree.sync()
+        print("✅ ¡Slash Commands sincronizados con Discord!")
+
+    async def on_ready(self):
+        print(f"🤖 ¡Mentor Bot en línea! Autenticado como: {self.user}")
+
+bot = DiscordBotMentor()
+
+# ==========================================
+# 3. COMANDOS DE BARRA (SLASH COMMANDS)
+# ==========================================
+
+@bot.tree.command(name="hola", description="El bot te saluda amigablemente")
+async def hola(interaction: discord.Interaction):
+    await interaction.response.send_message(f"¡Hola, {interaction.user.mention}! Sistema listo y optimizado.")
+
+
+@bot.tree.command(name="tracker", description="Consulta las estadísticas y rango competitivo de Valorant")
+@app_commands.describe(nombre="Nombre en Riot (ej. Spectre644)", tag="Tag de Riot sin el # (ej. 6164)")
+async def tracker(interaction: discord.Interaction, nombre: str, tag: str):
+    # Deferimos la respuesta: le avisa a Discord que procesaremos datos externos 
+    # y evita que el comando expire a los 3 segundos.
+    await interaction.response.defer()
+    
+    nombre_limpio = nombre.strip()
+    tag_limpio = tag.replace("#", "").strip()
+    headers = {"Authorization": API_KEY}
+    
+    async with aiohttp.ClientSession() as session:
+        try:
+            # --- PASO 1: Obtener datos de la cuenta y detectar la región automáticamente ---
+            url_account = f"https://api.henrikdev.xyz/valorant/v1/account/{nombre_limpio}/{tag_limpio}"
+            
+            async with session.get(url_account, headers=headers) as resp_account:
+                if resp_account.status != 200:
+                    await interaction.followup.send(f"❌ No encontré la cuenta `{nombre_limpio}#{tag_limpio}`. Revisa las mayúsculas o el tag.")
+                    return
+                
+                data_account = await resp_account.json()
+                region_detectada = data_account['data']['region']  # Ejemplo: "na", "eu", "latam"
+                nivel = data_account['data']['account_level']
+            
+            # --- PASO 2: Obtener el Rango (MMR) usando la región detectada dinámicamente ---
+            url_mmr = f"https://api.henrikdev.xyz/valorant/v1/mmr/{region_detectada}/{nombre_limpio}/{tag_limpio}"
+            
+            async with session.get(url_mmr, headers=headers) as resp_mmr:
+                rango = "Sin Clasificar"
+                elo = 0
+                imagen_rango = None
+                
+                if resp_mmr.status == 200:
+                    data_mmr = await resp_mmr.json()
+                    rango_data = data_mmr.get('data', {})
+                    
+                    if rango_data:
+                        rango = rango_data.get('currenttierpatched', 'Sin Clasificar')
+                        elo = rango_data.get('ranking_in_tier', 0)
+                        # Extraemos la imagen miniatura del rango que nos da la API
+                        images = rango_data.get('images', {})
+                        imagen_rango = images.get('small') if images else None
+
+            # --- PASO 3: Diseñar el Embed Visual Profesional ---
+            embed = discord.Embed(
+                title=f"📊 Perfil Competitivo: {nombre_limpio}#{tag_limpio}",
+                color=discord.Color.red()
+            )
+            embed.add_field(name="🌍 Región", value=region_detectada.upper(), inline=True)
+            embed.add_field(name="🎯 Nivel de Cuenta", value=nivel, inline=True)
+            embed.add_field(name="🏆 Rango Actual", value=rango, inline=True)
+            embed.add_field(name="⚡ Clasificación (RR)", value=f"{elo} RR", inline=True)
+            
+            if imagen_rango:
+                embed.set_thumbnail(url=imagen_rango)
+                
+            embed.set_footer(text="Desarrollado por Dartolico")
+            
+            # Respondemos usando el followup correspondiente al defer previo
+            await interaction.followup.send(embed=embed)
+
+        except Exception as e:
+            print(f"Error crítico en comando tracker: {e}")
+            await interaction.followup.send("⚠️ Ocurrió un problema de conexión al consultar los servidores de Riot.")
+
+# ==========================================
+# 4. ENCESTRADO Y LANZAMIENTO DEL BOT
+# ==========================================
+if __name__ == "__main__":
+    if TOKEN and API_KEY:
+        bot.run(TOKEN)
+    else:
+        print("❌ ERROR: Asegúrate de tener DISCORD_TOKEN y VALORANT_API_KEY bien escritos en tu archivo .env")
