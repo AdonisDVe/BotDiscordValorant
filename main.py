@@ -1,6 +1,7 @@
 import os
 import discord 
 import aiohttp
+import asyncio # <--- Importación necesaria para mantener el bot activo
 from discord.ext import commands
 from discord import app_commands
 from dotenv import load_dotenv
