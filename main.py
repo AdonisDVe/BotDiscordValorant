@@ -1,5 +1,5 @@
 import os
-import discord
+import discord 
 import aiohttp
 from discord.ext import commands
 from discord import app_commands
@@ -9,9 +9,19 @@ from pathlib import Path
 # ==========================================
 # 1. CONFIGURACIÓN Y VARIABLES DE ENTORNO
 # ==========================================
-load_dotenv(dotenv_path=Path(__file__).parent / ".env")
+
+env_path = Path(__file__).parent / ".env"
+if env_path.exists():
+    load_dotenv(dotenv_path=env_path)
+
 TOKEN = os.getenv('DISCORD_TOKEN')
 API_KEY = os.getenv('VALORANT_API_KEY')
+
+if not TOKEN or not API_KEY:
+ 
+    print("❌ ERROR: No se pudieron cargar DISCORD_TOKEN o VALORANT_API_KEY")
+else:
+    print("✅ Variables cargadas correctamente.")
 
 # Configuración de Intents (Permisos requeridos por Discord)
 intents = discord.Intents.default()
