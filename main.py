@@ -125,8 +125,16 @@ async def tracker(interaction: discord.Interaction, nombre: str, tag: str):
 # ==========================================
 # 4. ENCESTRADO Y LANZAMIENTO DEL BOT
 # ==========================================
+async def main():
+    async with bot:
+        await bot.start(TOKEN)
+
 if __name__ == "__main__":
     if TOKEN and API_KEY:
-        bot.run(TOKEN)
+        try:
+            asyncio.run(main())
+        except KeyboardInterrupt:
+            # Esto maneja el cierre limpio
+            pass
     else:
-        print("❌ ERROR: Asegúrate de tener DISCORD_TOKEN y VALORANT_API_KEY bien escritos en tu archivo .env")
+        print("❌ ERROR: TOKEN o API_KEY faltantes.")
