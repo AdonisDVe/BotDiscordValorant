@@ -81,12 +81,11 @@ async def tracker(interaction: discord.Interaction, nombre: str, tag: str):
                 region_detectada = data_account['data']['region']  # Ejemplo: "na", "eu", "latam"
                 nivel = data_account['data']['account_level']
             
-            # --- PASO 2: Obtener el Rango (MMR) usando la región detectada dinámicamente (Cambiado a v2) ---
-            url_mmr = f"https://api.henrikdev.xyz/valorant/v2/mmr/{region_detectada}/{nombre_limpio}/{tag_limpio}"
+            # --- PASO 2: Obtener el Rango (MMR) usando la región detectada dinámicamente ---
+            url_mmr = f"https://api.henrikdev.xyz/valorant/v1/mmr/{region_detectada}/{nombre_limpio}/{tag_limpio}"
             
             async with session.get(url_mmr, headers=headers) as resp_mmr:
                 rango = "Sin Clasificar"
-                rango_maximo = "Sin Datos"  # Variable nueva para el rango máximo
                 elo = 0
                 imagen_rango = None
                 
@@ -100,10 +99,6 @@ async def tracker(interaction: discord.Interaction, nombre: str, tag: str):
                         # Extraemos la imagen miniatura del rango que nos da la API
                         images = rango_data.get('images', {})
                         imagen_rango = images.get('small') if images else None
-                        
-                        # Extraemos el rango histórico máximo de la v2
-                        highest_rank_data = rango_data.get('highest_rank', {})
-                        rango_maximo = highest_rank_data.get('patched_tier', 'Sin Datos')
 
             # --- PASO 3: Diseñar el Embed Visual Profesional ---
             embed = discord.Embed(
@@ -114,7 +109,6 @@ async def tracker(interaction: discord.Interaction, nombre: str, tag: str):
             embed.add_field(name="🎯 Nivel de Cuenta", value=nivel, inline=True)
             embed.add_field(name="🏆 Rango Actual", value=rango, inline=True)
             embed.add_field(name="⚡ Clasificación (RR)", value=f"{elo} RR", inline=True)
-            embed.add_field(name="🥇 Rango Máximo Histórico", value=rango_maximo, inline=True) # Campo nuevo añadido
             
             if imagen_rango:
                 embed.set_thumbnail(url=imagen_rango)
